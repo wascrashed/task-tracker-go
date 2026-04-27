@@ -52,6 +52,28 @@ go run ./api
 
 Server starts at `http://localhost:8080`.
 
+## Run With Docker (API + DB)
+
+1. Build and start services:
+
+```bash
+docker compose up -d --build
+```
+
+2. Apply migration:
+
+```bash
+docker compose exec -T db psql -U postgres -d tasks -f /dev/stdin < migrations/20260426230323_create_tasks_table.up.sql
+```
+
+3. (Optional) Apply seed data:
+
+```bash
+docker compose exec -T db psql -U postgres -d tasks -f /dev/stdin < migrations/seeds/001_tasks_seed.sql
+```
+
+API is available at `http://localhost:8080`.
+
 ## Run Tests
 
 ```bash
