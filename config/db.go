@@ -9,9 +9,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var DB *pgxpool.Pool
-
-func ConnectDB() error {
+// ConnectDB opens a PostgreSQL pool from DATABASE_URL (or local default).
+// Caller must Close() the pool when the process exits.
+func ConnectDB() (*pgxpool.Pool, error) {
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
 		dbURL = "postgres://postgres:postgres@localhost:5432/tasks?sslmode=disable"
@@ -22,20 +22,13 @@ func ConnectDB() error {
 
 	dbPool, err := pgxpool.New(ctx, dbURL)
 	if err != nil {
-		return fmt.Errorf("create db pool: %w", err)
+		return nil, fmt.Errorf("create db pool: %w", err)
 	}
 
 	if err := dbPool.Ping(ctx); err != nil {
 		dbPool.Close()
-		return fmt.Errorf("ping db: %w", err)
+		return nil, fmt.Errorf("ping db: %w", err)
 	}
 
-	DB = dbPool
-	return nil
-}
-
-func CloseDB() {
-	if DB != nil {
-		DB.Close()
-	}
+	return dbPool, nil
 }
