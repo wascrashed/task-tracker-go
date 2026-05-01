@@ -2,16 +2,20 @@ package factory
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/wascrashed/task-tracker-go/internal/model"
 )
 
 // NewTask creates a task fixture with explicit values.
 func NewTask(id int, title string, done bool) model.Task {
+	now := time.Now().UTC()
 	return model.Task{
-		ID:    id,
-		Title: title,
-		Done:  done,
+		ID:        id,
+		Title:     title,
+		Done:      done,
+		CreatedAt: now,
+		UpdatedAt: now,
 	}
 }
 
