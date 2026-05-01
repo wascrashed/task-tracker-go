@@ -36,6 +36,8 @@ $env:DATABASE_URL="postgres://postgres:postgres@localhost:5432/tasks?sslmode=dis
 
 ```bash
 psql "postgres://postgres:postgres@localhost:5432/tasks?sslmode=disable" -f migrations/20260426230323_create_tasks_table.up.sql
+psql "postgres://postgres:postgres@localhost:5432/tasks?sslmode=disable" -f migrations/20260428205000_add_task_timestamps.up.sql
+psql "postgres://postgres:postgres@localhost:5432/tasks?sslmode=disable" -f migrations/20260428212500_add_updated_at_trigger.up.sql
 ```
 
 4. (Optional) Apply seed data:
@@ -64,6 +66,8 @@ docker compose up -d --build
 
 ```bash
 docker compose exec -T db psql -U postgres -d tasks -f /dev/stdin < migrations/20260426230323_create_tasks_table.up.sql
+docker compose exec -T db psql -U postgres -d tasks -f /dev/stdin < migrations/20260428205000_add_task_timestamps.up.sql
+docker compose exec -T db psql -U postgres -d tasks -f /dev/stdin < migrations/20260428212500_add_updated_at_trigger.up.sql
 ```
 
 3. (Optional) Apply seed data:
@@ -93,18 +97,42 @@ go test ./...
 }
 ```
 
+- Returns: created task resource (`id`, `title`, `done`, `created_at`, `updated_at`)
+
 ### List Tasks
 
 - `GET /tasks`
+- Query params:
+  - `limit` (1..100, default `20`)
+  - `offset` (>=0, default `0`)
+  - `done` (`true` or `false`)
+  - `search` (substring search by `title`)
+
+Example:
+
+```text
+GET /tasks?done=false&search=go&limit=10&offset=0
+```
+
+- Response shape:
+
+```json
+{
+  "items": [],
+  "limit": 10,
+  "offset": 0,
+  "total": 42
+}
+```
 
 ### Get Task by ID
 
 - `GET /tasks/{id}`
 
-### Update Task
+### Update Task (partial update)
 
-- `PUT /tasks/{id}`
-- Body:
+- `PATCH /tasks/{id}` (also supports `PUT` for backward compatibility)
+- Body (at least one field required):
 
 ```json
 {
@@ -113,19 +141,75 @@ go test ./...
 }
 ```
 
+- You can send only one field, for example:
+
+```json
+{
+  "done": true
+}
+```
+
+- Returns: updated task resource (`id`, `title`, `done`, `created_at`, `updated_at`)
+
 ### Delete Task
 
 - `DELETE /tasks/{id}`
+- Returns: `204 No Content`
 
 ## Migration Files
 
 - Up: `migrations/20260426230323_create_tasks_table.up.sql`
 - Down: `migrations/20260426230323_create_tasks_table.down.sql`
+- Up: `migrations/20260428205000_add_task_timestamps.up.sql`
+- Down: `migrations/20260428205000_add_task_timestamps.down.sql`
+- Up: `migrations/20260428212500_add_updated_at_trigger.up.sql`
+- Down: `migrations/20260428212500_add_updated_at_trigger.down.sql`
 - Seed: `migrations/seeds/001_tasks_seed.sql`
 
 ## Notes
 
 - `title` is validated in service layer (must not be empty).
+- Update endpoint uses patch semantics: omitted fields are not overwritten.
+- Error responses use a unified shape:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "title must not be empty"
+  }
+}
+```
+
+- API returns `X-Request-ID` header on every request for traceability.
 - API returns JSON responses for both success and errors.
 - Database connection is initialized on app startup and closed on shutdown.
+- `updated_at` is maintained by a PostgreSQL trigger.
 - Test fixtures are available in `internal/model/factory`.
+
+## Makefile Commands
+
+```bash
+make run
+make fmt
+make test
+make migrate-up
+make seed
+make integration-test
+```
+
+## CI
+
+- GitHub Actions workflow: `.github/workflows/ci.yml`
+- Checks:
+  - `gofmt` formatting
+  - `go test ./...`
+
+## Integration Tests (Repository + real Postgres)
+
+Set `TEST_DATABASE_URL` and run:
+
+```powershell
+$env:TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/tasks?sslmode=disable"
+go test ./internal/repository -run Integration
+```
